@@ -48,6 +48,11 @@ hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 -- Qt apps follow the GTK theme. Only here, never session-wide: it crashes Plasma.
 hl.env("QT_QPA_PLATFORMTHEME", "gtk3")
+-- Hyprland also exports it to the systemd user manager, which outlives a quick
+-- log out. Clear it on exit so logging straight into Plasma works.
+hl.on("hyprland.shutdown", function()
+    os.execute("systemctl --user unset-environment QT_QPA_PLATFORMTHEME")
+end)
 
 
 -------------------
