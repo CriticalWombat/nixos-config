@@ -1,0 +1,7 @@
+/* SUPER + H: monospace so the columns line up. */
+@import "colors.rasi"
+
+window       { width: 900px; location: center; }
+listview     { lines: 18; }
+element      { padding: 4px 10px; }
+element-text { font: "JetBrainsMono Nerd Font 10.5"; }

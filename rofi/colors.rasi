@@ -1,0 +1,44 @@
+/* Catppuccin Mocha, shared by every rofi theme here. */
+* {
+    base:    #1e1e2ee0;
+    surface: #313244;
+    text:    #cdd6f4;
+    subtext: #a6adc8;
+    accent:  #cba6f7;
+    crust:   #11111b;
+
+    font: "Inter 11";
+    background-color: transparent;
+    text-color: @text;
+}
+
+window {
+    background-color: @base;
+    border: 2px;
+    border-color: @accent;
+    border-radius: 14px;
+    padding: 14px;
+}
+
+mainbox  { spacing: 10px; }
+inputbar {
+    background-color: @surface;
+    border-radius: 9px;
+    padding: 9px 12px;
+    spacing: 10px;
+    children: [ prompt, entry ];
+}
+prompt { text-color: @accent; }
+entry  { placeholder: "Type to search"; placeholder-color: @subtext; }
+
+listview { spacing: 2px; scrollbar: false; fixed-height: false; }
+
+element {
+    padding: 7px 10px;
+    spacing: 10px;
+    border-radius: 9px;
+}
+element selected.normal, element selected.active, element selected.urgent { background-color: @accent; }
+element-icon { size: 22px; vertical-align: 0.5; }
+element-text { vertical-align: 0.5; text-color: inherit; }
+element selected { text-color: @crust; }

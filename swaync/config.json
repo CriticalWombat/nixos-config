@@ -1,0 +1,28 @@
+{
+  "$schema": "/etc/xdg/swaync/configSchema.json",
+  "positionX": "right",
+  "positionY": "top",
+  "control-center-width": 400,
+  "control-center-margin-top": 8,
+  "control-center-margin-bottom": 8,
+  "control-center-margin-right": 8,
+  "notification-window-width": 380,
+  "notification-icon-size": 40,
+  "timeout": 6,
+  "timeout-low": 3,
+  "timeout-critical": 0,
+  "fit-to-screen": true,
+  "keyboard-shortcuts": true,
+  "hide-on-clear": true,
+  "notification-visibility": {
+    "osd": { "state": "transient", "app-name": "osd" }
+  },
+  "widgets": ["title", "dnd", "volume", "backlight", "mpris", "notifications"],
+  "widget-config": {
+    "title": { "text": "Notifications", "clear-all-button": true, "button-text": "Clear" },
+    "dnd": { "text": "Do not disturb" },
+    "volume": { "label": "Volume" },
+    "backlight": { "label": "Screen", "device": "intel_backlight", "min": 5 },
+    "mpris": { "image-size": 72 }
+  }
+}

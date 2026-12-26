@@ -2,6 +2,8 @@
 
 {
   boot.loader.systemd-boot.enable = true;
+  # Keep the boot menu (and the 1 GB /boot) short.
+  boot.loader.systemd-boot.configurationLimit = 5;
   boot.loader.efi.canTouchEfiVariables = true;
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];

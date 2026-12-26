@@ -13,18 +13,28 @@
 
   hardware.graphics.enable = true;
 
+  # hyprlock is installed by home-manager, which cannot add a PAM service.
+  # Without one it falls back to the `su` rules.
+  security.pam.services.hyprlock = { };
+
+  # waybar, swaync, hypridle, hyprlock, the wallpaper and the polkit agent
+  # come from modules/home/session.nix.
   environment.systemPackages = with pkgs; [
-    waybar
-    dunst
     libnotify
-    swaybg
     rofi
+    jq # hypr/scripts/keys.sh
+    hyprshutdown # closes apps gracefully on log out / power off
+
+    # Hardware keys
+    brightnessctl
+    playerctl
 
     # Screenshots
     grim
     slurp
     hyprshot
     swappy
+    hyprpicker
 
     # Clipboard history
     wl-clipboard

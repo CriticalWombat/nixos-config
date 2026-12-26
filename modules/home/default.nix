@@ -13,9 +13,7 @@
   imports = [
     ./dotfiles.nix
     ./hyprland.nix
-    ./waybar.nix
-    ./hyprlock.nix
-    ./hypridle.nix
+    ./session.nix
     ./gtk-qt.nix
   ];
 }

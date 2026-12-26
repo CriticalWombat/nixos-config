@@ -1,221 +1,217 @@
--- Luke's Hyprland config. See ../README.md for the full setup/architecture
--- rundown and ../hypr/cheatsheet.txt for the keybind reference (also
--- SUPER + H, live, right in the session).
--- Hyprland Lua config reference: https://wiki.hypr.land/Configuring/Start/
+-- Luke's Hyprland config: a scrolling, trackpad-first laptop setup.
+--
+-- Mental model
+--   * Windows sit side by side on a horizontal tape.   3 fingers left/right
+--   * Workspaces are stacked vertically.               3 fingers up/down
+--   * Overview / drop-down terminal.                   4 fingers up/down
+--   Keyboard: SUPER + arrows moves around, adding SHIFT carries the window.
+--
+-- SUPER + H lists every bind, read live from the descriptions in this file.
+-- This file is live (~/.config/hypr is a symlink to the repo): saving reloads.
+-- Check it first with:  Hyprland --verify-config -c hypr/hyprland.lua
+-- Docs: https://wiki.hypr.land/   API stubs: <hyprland>/share/hypr/stubs/
+
+local home    = os.getenv("HOME")
+local repo    = home .. "/nixos-config"
+local scripts = repo .. "/hypr/scripts"
+local rofi    = "rofi -theme " .. repo .. "/rofi/config.rasi"
+
+local terminal    = "kitty"
+local fileManager = "dolphin"
+local browser     = "firefox"
+
+local mod = "SUPER"
+
+-- Catppuccin Mocha
+local mauve, pink, surface1, crust = "cba6f7", "f5c2e7", "45475a", "11111b"
 
 
 ------------------
 ---- MONITORS ----
 ------------------
 
--- See https://wiki.hypr.land/Configuring/Basics/Monitors/
-hl.monitor({
-    output   = "",
-    mode     = "preferred",
-    position = "auto",
-    scale    = "1.2",
-})
+-- 1920x1080 at 1.2 is exactly 1600x900 logical, so no fractional blur.
+-- disabled = false matters: without it, re-applying this rule after the lid
+-- code below has turned the panel off would leave it off.
+local laptopPanel = { output = "eDP-1", mode = "preferred", position = "auto", scale = 1.2, disabled = false }
+
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
+hl.monitor(laptopPanel)
 
 
 ---------------------
----- MY PROGRAMS ----
+---- ENVIRONMENT ----
 ---------------------
 
--- Set programs that you use
-local terminal    = "kitty"
-local fileManager = "dolphin"
-local menu        = "rofi -show drun -show-icons -theme /home/luke/nixos-config/rofi/config.rasi"
-local scratchTerm = "kitty --class scratchterm"
+-- Matches home.pointerCursor.size in modules/home/gtk-qt.nix.
+hl.env("XCURSOR_SIZE", "24")
+hl.env("HYPRCURSOR_SIZE", "24")
 
 
 -------------------
 ---- AUTOSTART ----
 -------------------
 
--- See https://wiki.hypr.land/Configuring/Basics/Autostart/
-
--- Autostart necessary processes (like notifications daemons, status bars, etc.)
--- Or execute your favorite apps at launch like this:
---
- hl.on("hyprland.start", function ()
-   hl.exec_cmd("dunst")
-   hl.exec_cmd("nm-applet --indicator")
-   -- waybar is started by its home-manager systemd user service, not here.
-   hl.exec_cmd("wl-paste --watch cliphist store")
-   -- Pre-spawn the scratchpad terminal, hidden, so toggling it is instant.
-   hl.exec_cmd("hyprctl dispatch exec '[workspace special:scratchterm silent] " .. scratchTerm .. "'")
-   -- hl.plugin.load() as a bare top-level call doesn't reliably take on
-   -- this build; `hyprctl plugin load` does, so use that instead.
-   hl.exec_cmd("hyprctl plugin load /home/luke/.config/hypr/plugins/hyprspace.so")
+-- waybar, swaync, hypridle, swaybg and the polkit agent are systemd user
+-- services (modules/home/session.nix), so they restart on failure and are
+-- not listed here.
+hl.on("hyprland.start", function()
+    hl.exec_cmd("nm-applet --indicator")
+    hl.exec_cmd("wl-paste --watch cliphist store")
+    -- Pre-spawn the drop-down terminal, hidden, so toggling it is instant.
+    hl.exec_cmd("kitty --class scratchterm", { workspace = "special:scratchterm silent" })
+    -- A top-level hl.plugin.load() silently no-ops on reload; this doesn't.
+    hl.exec_cmd("hyprctl plugin load " .. home .. "/.config/hypr/plugins/hyprspace.so")
 end)
-
-
--------------------------------
----- ENVIRONMENT VARIABLES ----
--------------------------------
-
--- See https://wiki.hypr.land/Configuring/Advanced-and-Cool/Environment-variables/
-
-hl.env("XCURSOR_SIZE", "12")
-hl.env("HYPRCURSOR_SIZE", "12")
-
-
------------------------
------ PERMISSIONS -----
------------------------
-
--- See https://wiki.hypr.land/Configuring/Advanced-and-Cool/Permissions/
--- Please note permission changes here require a Hyprland restart and are not applied on-the-fly
--- for security reasons
-
--- hl.config({
---   ecosystem = {
---     enforce_permissions = true,
---   },
--- })
-
--- hl.permission("/usr/(bin|local/bin)/grim", "screencopy", "allow")
--- hl.permission("/usr/(lib|libexec|lib64)/xdg-desktop-portal-hyprland", "screencopy", "allow")
--- hl.permission("/usr/(bin|local/bin)/hyprpm", "plugin", "allow")
 
 
 -----------------
 ---- PLUGINS ----
 -----------------
 
--- The plugin itself is loaded via `hyprctl plugin load` in the AUTOSTART
--- block above -- a bare top-level hl.plugin.load() call here was found
--- not to reliably take on this Hyprland build (silently no-ops on
--- reload), so the config here only sets its options.
--- modules/home/hyprland.nix keeps /home/luke/.config/hypr/plugins/hyprspace.so
--- pointed at the current build (the store path changes on every update).
-
--- Click a window thumbnail and drag it onto another workspace's panel to
--- move it there (switchOnDrop follows you to that workspace). Plain click
--- without dragging just switches/focuses and exits (exitOnClick). Note:
--- Hyprspace has no built-in "fullscreen from the overview" interaction --
--- after switching to a window this way, SUPER+F fullscreens it as usual.
-hl.config({
-    plugin = {
-        overview = {
-            panelHeight          = 200,
-            hideTopLayers        = false,
-            hideBackgroundLayers = false,
-            drawActiveWorkspace  = true,
-            centerAligned        = true,
-            exitOnClick          = true,
-            switchOnDrop         = true,
-            -- Stay open after a drag-drop move so you can reorganize
-            -- several windows across workspaces in one overview session.
-            exitOnSwitch         = false,
+-- Loading a plugin re-runs this file, so the options are applied then.
+-- Without the guard they are "unknown config key" errors until it loads.
+if hl.plugin.overview then
+    hl.config({
+        plugin = {
+            overview = {
+                panelHeight          = 180,
+                hideTopLayers        = false,
+                hideBackgroundLayers = false,
+                drawActiveWorkspace  = true,
+                centerAligned        = true,
+                exitOnClick          = true,
+                switchOnDrop         = true,
+                exitOnSwitch         = false, -- keep open to move several windows
+            },
         },
-    },
-})
+    })
+end
+
+local function toggleOverview()
+    if hl.plugin.overview then
+        hl.plugin.overview.toggle()
+    else
+        hl.exec_cmd(rofi .. " -show window") -- plugin missing: still get a switcher
+    end
+end
+
+
+-- Opening a special workspace only focuses its window if the pointer happens
+-- to be over it. Focus it explicitly so you can type straight away.
+local function toggleSpecial(name, respawn)
+    return function()
+        hl.dispatch(hl.dsp.workspace.toggle_special(name))
+        local ws = hl.get_active_special_workspace()
+        if not ws then return end
+        local latest
+        for _, w in ipairs(hl.get_workspace_windows(ws)) do
+            if not latest or w.focus_history_id < latest.focus_history_id then latest = w end
+        end
+        if latest then
+            hl.dispatch(hl.dsp.focus({ window = latest }))
+        elseif respawn then
+            hl.exec_cmd(respawn)
+        end
+    end
+end
+
+local dropdown = "kitty --class scratchterm"
+local toggleTerminal = toggleSpecial("scratchterm", dropdown)
 
 
 -----------------------
 ---- LOOK AND FEEL ----
 -----------------------
 
--- Refer to https://wiki.hypr.land/Configuring/Basics/Variables/
 hl.config({
     general = {
-        gaps_in  = 5,
-        gaps_out = 20,
-
+        layout      = "scrolling",
+        gaps_in     = 4,
+        gaps_out    = 8,
         border_size = 2,
-
         col = {
-            -- Catppuccin Mocha: mauve -> pink
-            active_border   = { colors = {"rgba(cba6f7ee)", "rgba(f5c2e7ee)"}, angle = 45 },
-            inactive_border = "rgba(45475aaa)",
+            active_border   = { colors = { "rgba(" .. mauve .. "ff)", "rgba(" .. pink .. "ff)" }, angle = 45 },
+            inactive_border = "rgba(" .. surface1 .. "80)",
         },
-
-        -- Set to true to enable resizing windows by clicking and dragging on borders and gaps
-        resize_on_border = false,
-
-        -- Please see https://wiki.hypr.land/Configuring/Advanced-and-Cool/Tearing/ before you turn this on
-        allow_tearing = false,
-
-        layout = "master",
+        resize_on_border = true, -- grab any window edge, no modifier needed
+        allow_tearing    = false,
     },
 
     decoration = {
-        rounding       = 10,
-        rounding_power = 2,
-
-        -- Change transparency of focused and unfocused windows
+        rounding         = 10,
+        rounding_power   = 2,
         active_opacity   = 1.0,
         inactive_opacity = 1.0,
-
         shadow = {
             enabled      = true,
-            range        = 4,
+            range        = 12,
             render_power = 3,
-            color        = 0xee1a1a1a,
+            color        = "rgba(" .. crust .. "80)",
         },
-
         blur = {
-            enabled   = true,
-            size      = 3,
-            passes    = 1,
-            vibrancy  = 0.1696,
+            enabled  = true,
+            size     = 6,
+            passes   = 2,
+            vibrancy = 0.17,
         },
     },
 
-    animations = {
-        enabled = true,
+    scrolling = {
+        column_width             = 0.5,
+        explicit_column_widths   = "0.333, 0.5, 0.667, 1.0",
+        fullscreen_on_one_column = true, -- a lone window fills the screen
+        focus_fit_method         = 1,    -- scroll only as far as needed
+        follow_focus             = true,
+        wrap_focus               = false,
+        wrap_swapcol             = false,
     },
-})
 
--- Default curves and animations, see https://wiki.hypr.land/Configuring/Advanced-and-Cool/Animations/
-hl.curve("easeOutQuint",   { type = "bezier", points = { {0.23, 1},    {0.32, 1}    } })
-hl.curve("easeInOutCubic", { type = "bezier", points = { {0.65, 0.05}, {0.36, 1}    } })
-hl.curve("linear",         { type = "bezier", points = { {0, 0},       {1, 1}       } })
-hl.curve("almostLinear",   { type = "bezier", points = { {0.5, 0.5},   {0.75, 1}    } })
-hl.curve("quick",          { type = "bezier", points = { {0.15, 0},    {0.1, 1}     } })
+    master  = { new_status = "slave" },
 
--- Default springs
-hl.curve("easy",           { type = "spring", mass = 1, stiffness = 71.2633, dampening = 15.8273644 })
-
-hl.animation({ leaf = "global",        enabled = true,  speed = 10,   bezier = "default" })
-hl.animation({ leaf = "border",        enabled = true,  speed = 5.39, bezier = "easeOutQuint" })
-hl.animation({ leaf = "windows",       enabled = true,  speed = 4.79, spring = "easy" })
-hl.animation({ leaf = "windowsIn",     enabled = true,  speed = 4.1,  spring = "easy",         style = "popin 87%" })
-hl.animation({ leaf = "windowsOut",    enabled = true,  speed = 1.49, bezier = "linear",       style = "popin 87%" })
-hl.animation({ leaf = "fadeIn",        enabled = true,  speed = 1.73, bezier = "almostLinear" })
-hl.animation({ leaf = "fadeOut",       enabled = true,  speed = 1.46, bezier = "almostLinear" })
-hl.animation({ leaf = "fade",          enabled = true,  speed = 3.03, bezier = "quick" })
-hl.animation({ leaf = "layers",        enabled = true,  speed = 3.81, bezier = "easeOutQuint" })
-hl.animation({ leaf = "layersIn",      enabled = true,  speed = 4,    bezier = "easeOutQuint", style = "fade" })
-hl.animation({ leaf = "layersOut",     enabled = true,  speed = 1.5,  bezier = "linear",       style = "fade" })
-hl.animation({ leaf = "fadeLayersIn",  enabled = true,  speed = 1.79, bezier = "almostLinear" })
-hl.animation({ leaf = "fadeLayersOut", enabled = true,  speed = 1.39, bezier = "almostLinear" })
-hl.animation({ leaf = "workspaces",    enabled = true,  speed = 1.94, bezier = "almostLinear", style = "fade" })
-hl.animation({ leaf = "workspacesIn",  enabled = true,  speed = 1.21, bezier = "almostLinear", style = "fade" })
-hl.animation({ leaf = "workspacesOut", enabled = true,  speed = 1.94, bezier = "almostLinear", style = "fade" })
-hl.animation({ leaf = "zoomFactor",    enabled = true,  speed = 7,    bezier = "quick" })
-
--- See https://wiki.hypr.land/Configuring/Layouts/Dwindle-Layout/ for more
-
--- See https://wiki.hypr.land/Configuring/Layouts/Master-Layout/ for more
-hl.config({
-    master = {
-        new_status = "master",
+    group = {
+        col = {
+            border_active   = "rgba(" .. mauve .. "ff)",
+            border_inactive = "rgba(" .. surface1 .. "80)",
+        },
+        groupbar = {
+            font_size           = 11,
+            height              = 20,
+            gradients           = true,
+            gradient_rounding   = 8,
+            indicator_height    = 0,
+            text_color          = "rgba(" .. crust .. "ff)",
+            text_color_inactive = "rgba(cdd6f4ff)",
+            col = {
+                active   = "rgba(" .. mauve .. "ff)",
+                inactive = "rgba(" .. surface1 .. "ff)",
+            },
+        },
     },
-})
 
-
-----------------
-----  MISC  ----
-----------------
-
-hl.config({
     misc = {
-        force_default_wallpaper = -1,    -- Set to 0 or 1 to disable the anime mascot wallpapers
-        disable_hyprland_logo   = false, -- If true disables the random hyprland logo / anime girl background. :(
+        disable_hyprland_logo   = true,
+        disable_splash_rendering = true,
+        force_default_wallpaper = 0,
+        background_color        = "rgba(1e1e2eff)",
+        focus_on_activate       = true,
     },
 })
+
+-- Short and mostly monotonic: motion should show where things went, not
+-- make you wait. Workspaces slide vertically to match the 3-finger swipe.
+hl.curve("out",  { type = "bezier", points = { { 0.23, 1 },   { 0.32, 1 } } })
+hl.curve("soft", { type = "bezier", points = { { 0.5, 0.5 },  { 0.75, 1 } } })
+
+hl.animation({ leaf = "global",           enabled = true, speed = 4,   bezier = "out" })
+hl.animation({ leaf = "windows",          enabled = true, speed = 3.5, bezier = "out" })
+hl.animation({ leaf = "windowsIn",        enabled = true, speed = 3,   bezier = "out",  style = "popin 90%" })
+hl.animation({ leaf = "windowsOut",       enabled = true, speed = 1.5, bezier = "soft", style = "popin 90%" })
+hl.animation({ leaf = "fade",             enabled = true, speed = 2,   bezier = "soft" })
+hl.animation({ leaf = "border",           enabled = true, speed = 3,   bezier = "out" })
+hl.animation({ leaf = "layers",           enabled = true, speed = 2,   bezier = "out",  style = "fade" })
+hl.animation({ leaf = "workspaces",       enabled = true, speed = 3,   bezier = "out",  style = "slidevert" })
+hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 2.5, bezier = "out",  style = "slidevert" })
 
 
 ---------------
@@ -224,190 +220,264 @@ hl.config({
 
 hl.config({
     input = {
-        kb_layout  = "us",
-        kb_variant = "",
-        kb_model   = "",
-        kb_options = "",
-        kb_rules   = "",
-
+        kb_layout    = "us",
         follow_mouse = 1,
-
-        sensitivity = 0, -- -1.0 - 1.0, 0 means no modification.
+        sensitivity  = 0,
+        repeat_delay = 300,
+        repeat_rate  = 40,
 
         touchpad = {
-            natural_scroll = true,
+            natural_scroll       = true,
+            tap_to_click         = true,
+            tap_and_drag         = true,
+            drag_lock            = 1,    -- lifting briefly doesn't drop the drag
+            clickfinger_behavior = true, -- 2-finger press = right, 3 = middle
+            disable_while_typing = true,
+            scroll_factor        = 0.6,
         },
+    },
+
+    gestures = {
+        workspace_swipe_distance           = 250,
+        workspace_swipe_cancel_ratio       = 0.3,
+        workspace_swipe_min_speed_to_force = 15,
+        workspace_swipe_create_new         = true,
+    },
+
+    binds = {
+        scroll_event_delay          = 150,
+        movefocus_cycles_fullscreen = true, -- arrows can leave a fullscreen window
     },
 })
 
-hl.gesture({
-    fingers = 3,
-    direction = "horizontal",
-    action = "workspace"
-})
 
-hl.gesture({
-    fingers = 3,
-    direction = "up",
-    action = function()
-        hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "set" }))
-    end
-})
-hl.gesture({
-    fingers = 3,
-    direction = "down",
-    action = function()
-        hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "unset" }))
-    end
-})
+------------------
+---- GESTURES ----
+------------------
+-- Keep the list in hypr/gestures.txt in sync: it is what SUPER + H shows.
 
--- Per-device overrides (e.g. mouse sensitivity) go here via hl.device(),
--- see https://wiki.hypr.land/Configuring/Advanced-and-Cool/Devices/ --
--- none needed currently.
+local function run(dispatcher)
+    return function() hl.dispatch(dispatcher) end
+end
+
+-- 3 fingers: move around. These two follow your fingers 1:1.
+hl.gesture({ fingers = 3, direction = "horizontal", action = "scroll_move" })
+hl.gesture({ fingers = 3, direction = "vertical",   action = "workspace" })
+
+-- 3-finger pinch: fullscreen in and out.
+hl.gesture({ fingers = 3, direction = "pinchout", action = run(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "set" })) })
+hl.gesture({ fingers = 3, direction = "pinchin",  action = run(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "unset" })) })
+
+-- 4 fingers: overview, drop-down terminal, reorder columns.
+hl.gesture({ fingers = 4, direction = "up",    action = toggleOverview })
+hl.gesture({ fingers = 4, direction = "down",  action = toggleTerminal })
+hl.gesture({ fingers = 4, direction = "left",  action = run(hl.dsp.layout("swapcol l")) })
+hl.gesture({ fingers = 4, direction = "right", action = run(hl.dsp.layout("swapcol r")) })
+
+-- SUPER + pinch magnifies the screen. A plain 2-finger pinch is left alone
+-- so page zoom keeps working in Firefox and friends.
+hl.gesture({ fingers = 2, direction = "pinch", mods = mod, action = "cursor_zoom", zoom_level = 1, mode = "live" })
 
 
 ---------------------
 ---- KEYBINDINGS ----
 ---------------------
+-- Every bind takes a "Section: what it does" description; SUPER + H is
+-- generated from these, so there is no cheat sheet to keep up to date.
 
-local mainMod = "SUPER" -- Sets "Windows" key as main modifier
-
--- Example binds, see https://wiki.hypr.land/Configuring/Basics/Binds/ for more
-hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal))
-local closeWindowBind = hl.bind(mainMod .. " + C", hl.dsp.window.close())
--- closeWindowBind:set_enabled(false)
-hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
-hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
-hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
-hl.bind(mainMod .. " + R", hl.dsp.exec_cmd("hyprctl reload"))
-hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
-hl.bind(mainMod .. " + J", hl.dsp.layout("rollnext"))
-hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(menu))
-hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
-
--- Seamless multitasking: workspace overview and a dropdown scratchpad terminal
-hl.bind(mainMod .. " + TAB", function()
-    hl.plugin.overview.toggle()
-end)
-hl.bind(mainMod .. " + GRAVE", hl.dsp.workspace.toggle_special("scratchterm"))
-hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("hyprlock"))
-
--- Keybind cheat-sheet (hypr/cheatsheet.txt -- update it by hand when binds change)
-hl.bind(mainMod .. " + H", hl.dsp.exec_cmd(
-    "sh -c 'cat /home/luke/nixos-config/hypr/cheatsheet.txt | rofi -dmenu -i -p Shortcuts -theme /home/luke/nixos-config/rofi/cheatsheet.rasi'"
-))
-
--- Screenshots (hyprshot wraps grim+slurp and copies to clipboard + saves to disk)
-hl.bind("Print",                      hl.dsp.exec_cmd("hyprshot -m output"))
-hl.bind("SHIFT + Print",              hl.dsp.exec_cmd("hyprshot -m region"))
-hl.bind(mainMod .. " + Print",        hl.dsp.exec_cmd("hyprshot -m window"))
-
--- Clipboard history (cliphist, fed by the wl-paste watcher started on autostart)
-hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd("sh -c 'cliphist list | rofi -dmenu | cliphist decode | wl-copy'"))
-
--- Move focus with mainMod + arrow keys
-hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }))
-hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
-hl.bind(mainMod .. " + up",    hl.dsp.focus({ direction = "up" }))
-hl.bind(mainMod .. " + down",  hl.dsp.focus({ direction = "down" }))
-
--- Switch workspaces with mainMod + [0-9]
--- Move active window to a workspace with mainMod + SHIFT + [0-9]
-for i = 1, 10 do
-    local key = i % 10 -- 10 maps to key 0
-    hl.bind(mainMod .. " + " .. key,             hl.dsp.focus({ workspace = i}))
-    hl.bind(mainMod .. " + SHIFT + " .. key,     hl.dsp.window.move({ workspace = i }))
+local function bind(keys, action, desc, opts)
+    opts = opts or {}
+    opts.description = desc
+    return hl.bind(keys, action, opts)
 end
 
--- Example special workspace (scratchpad)
-hl.bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"))
-hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
+local function sh(cmd) return hl.dsp.exec_cmd(cmd) end
 
--- Scroll through existing workspaces with mainMod + scroll
-hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
-hl.bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
+-- Pick a dispatcher according to the layout of the current workspace.
+local function byLayout(actions)
+    return function()
+        local ws = hl.get_active_special_workspace() or hl.get_active_workspace()
+        local action = ws and actions[ws.tiled_layout]
+        if action then hl.dispatch(action) end
+    end
+end
 
--- Move/resize windows with mainMod + LMB/RMB and dragging
-hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
-hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+-- Apps
+bind(mod .. " + Q",      sh(terminal),                          "Apps: Terminal")
+bind(mod .. " + Return", sh(terminal),                          "Apps: Terminal")
+bind(mod .. " + E",      sh(fileManager),                       "Apps: File manager")
+bind(mod .. " + B",      sh(browser),                           "Apps: Browser")
+bind(mod .. " + A",      sh(rofi .. " -show drun"),             "Apps: Launcher")
+bind(mod .. " + Space",  sh(rofi .. " -show drun"),             "Apps: Launcher")
+bind(mod .. " + W",      sh(rofi .. " -show window"),           "Apps: Find an open window")
 
--- Laptop multimedia keys for volume and LCD brightness
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true })
-hl.bind("XF86AudioMute",        hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     { locked = true, repeating = true })
-hl.bind("XF86AudioMicMute",     hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),   { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessUp",  hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"),                  { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessDown",hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"),                  { locked = true, repeating = true })
+-- Session
+bind(mod .. " + H",         sh(scripts .. "/keys.sh"),          "Session: This cheat sheet")
+bind(mod .. " + N",         sh("swaync-client -t -sw"),         "Session: Notifications and quick settings")
+bind(mod .. " + SHIFT + N", sh("swaync-client -d -sw"),         "Session: Do not disturb")
+bind(mod .. " + L",         sh("loginctl lock-session"),        "Session: Lock")
+bind(mod .. " + M",         sh(scripts .. "/power.sh"),         "Session: Power menu")
+bind(mod .. " + R",         hl.dsp.reload_config(),             "Session: Reload Hyprland")
 
--- Requires playerctl
-hl.bind("XF86AudioNext",  hl.dsp.exec_cmd("playerctl next"),       { locked = true })
-hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
-hl.bind("XF86AudioPlay",  hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
-hl.bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   { locked = true })
+-- Windows
+bind(mod .. " + C",         hl.dsp.window.close(),              "Windows: Close")
+bind(mod .. " + V",         hl.dsp.window.float({ action = "toggle" }), "Windows: Float / tile")
+bind(mod .. " + F",         hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }), "Windows: Fullscreen")
+bind(mod .. " + SHIFT + F", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }),  "Windows: Maximize (keep bar)")
+bind(mod .. " + P",         hl.dsp.window.pin(),                "Windows: Pin floating window on every workspace")
+bind("ALT + Tab", function()
+    hl.dispatch(hl.dsp.window.cycle_next())
+    hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top" }))
+end, "Windows: Next window")
+bind("ALT + SHIFT + Tab", function()
+    hl.dispatch(hl.dsp.window.cycle_next({ next = false }))
+    hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top" }))
+end, "Windows: Previous window")
+
+for _, dir in ipairs({ "left", "right", "up", "down" }) do
+    bind(mod .. " + " .. dir,         hl.dsp.focus({ direction = dir }),       "Windows: Focus " .. dir)
+    bind(mod .. " + SHIFT + " .. dir, hl.dsp.window.move({ direction = dir }), "Windows: Move " .. dir)
+end
+
+-- Resize from the keyboard; hold to repeat.
+for dir, d in pairs({ left = { -60, 0 }, right = { 60, 0 }, up = { 0, -60 }, down = { 0, 60 } }) do
+    bind(mod .. " + ALT + " .. dir, hl.dsp.window.resize({ x = d[1], y = d[2], relative = true }),
+        "Windows: Resize " .. dir, { repeating = true })
+end
+
+-- Columns (the scrolling tape)
+bind(mod .. " + equal",        hl.dsp.layout("colresize +conf"), "Columns: Wider (1/3, 1/2, 2/3, full)")
+bind(mod .. " + minus",        hl.dsp.layout("colresize -conf"), "Columns: Narrower")
+bind(mod .. " + comma",        hl.dsp.layout("swapcol l"),       "Columns: Move column left")
+bind(mod .. " + period",       hl.dsp.layout("swapcol r"),       "Columns: Move column right")
+bind(mod .. " + bracketleft",  hl.dsp.layout("consume_or_expel prev"), "Columns: Stack into / out of the left column")
+bind(mod .. " + bracketright", hl.dsp.layout("consume_or_expel next"), "Columns: Stack into / out of the right column")
+bind(mod .. " + O",            hl.dsp.layout("fit visible"),     "Columns: Fit visible columns to the screen")
+bind(mod .. " + J", byLayout({
+    scrolling = hl.dsp.layout("center"),
+    master    = hl.dsp.layout("rollnext"),
+}), "Columns: Center column (master layout: roll)")
+
+-- Tabs
+bind(mod .. " + T",         hl.dsp.group.toggle(), "Tabs: Turn window into a tab group / ungroup")
+bind(mod .. " + G",         hl.dsp.group.next(),   "Tabs: Next tab")
+bind(mod .. " + SHIFT + G", hl.dsp.group.prev(),   "Tabs: Previous tab")
+
+-- Workspaces
+bind(mod .. " + Tab",   toggleOverview,                                "Workspaces: Overview (drag windows between them)")
+bind(mod .. " + grave",     toggleTerminal,                                       "Workspaces: Drop-down terminal")
+bind(mod .. " + S",         toggleSpecial("magic"),                               "Workspaces: Scratchpad")
+bind(mod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }), "Workspaces: Send window to scratchpad")
+bind(mod .. " + CTRL + down", hl.dsp.focus({ workspace = "r+1" }), "Workspaces: Next")
+bind(mod .. " + CTRL + up",   hl.dsp.focus({ workspace = "r-1" }), "Workspaces: Previous")
+bind(mod .. " + CTRL + SHIFT + down", hl.dsp.window.move({ workspace = "r+1" }), "Workspaces: Take window to next")
+bind(mod .. " + CTRL + SHIFT + up",   hl.dsp.window.move({ workspace = "r-1" }), "Workspaces: Take window to previous")
+for i = 1, 10 do
+    local key = i % 10 -- 10 maps to key 0
+    bind(mod .. " + " .. key,         hl.dsp.focus({ workspace = i }),       "Workspaces: Go to " .. i)
+    bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }), "Workspaces: Take window to " .. i)
+end
+
+-- Trackpad / mouse with SUPER held
+bind(mod .. " + mouse_down",  hl.dsp.focus({ workspace = "e+1" }),     "Trackpad: Next workspace")
+bind(mod .. " + mouse_up",    hl.dsp.focus({ workspace = "e-1" }),     "Trackpad: Previous workspace")
+bind(mod .. " + mouse:272",       hl.dsp.window.drag(),   "Trackpad: Drag to move window",   { mouse = true })
+bind(mod .. " + mouse:273",       hl.dsp.window.resize(), "Trackpad: Drag to resize window", { mouse = true })
+-- Two-finger-click drags are awkward, so SUPER + ALT + plain drag resizes too.
+bind(mod .. " + ALT + mouse:272", hl.dsp.window.resize(), "Trackpad: Drag to resize window", { mouse = true })
+
+-- Capture
+bind("Print",               sh("hyprshot -m output"), "Capture: Screen")
+bind("SHIFT + Print",       sh("hyprshot -m region"), "Capture: Region")
+bind(mod .. " + Print",     sh("hyprshot -m window"), "Capture: Window")
+bind(mod .. " + SHIFT + A", sh("hyprshot -m region --raw | swappy -f -"), "Capture: Region, then annotate")
+bind(mod .. " + SHIFT + C", sh("hyprpicker -a"),      "Capture: Pick a color")
+bind(mod .. " + SHIFT + V", sh("cliphist list | " .. rofi .. " -dmenu -p Clipboard | cliphist decode | wl-copy"), "Capture: Clipboard history")
+
+-- Media keys: these work on the lock screen and show an on-screen level.
+local held, locked = { locked = true, repeating = true }, { locked = true }
+local function media(key, cmd, desc, base)
+    bind(key, sh(cmd), "Media: " .. desc, { locked = base.locked, repeating = base.repeating })
+end
+media("XF86AudioRaiseVolume",  scripts .. "/osd.sh volume up",       "Volume up",       held)
+media("XF86AudioLowerVolume",  scripts .. "/osd.sh volume down",     "Volume down",     held)
+media("XF86AudioMute",         scripts .. "/osd.sh volume mute",     "Mute",            locked)
+media("XF86AudioMicMute",      scripts .. "/osd.sh mic mute",        "Mute microphone", locked)
+media("XF86MonBrightnessUp",   scripts .. "/osd.sh brightness up",   "Brightness up",   held)
+media("XF86MonBrightnessDown", scripts .. "/osd.sh brightness down", "Brightness down", held)
+media("XF86AudioNext",  "playerctl next",       "Next track",     locked)
+media("XF86AudioPrev",  "playerctl previous",   "Previous track", locked)
+media("XF86AudioPlay",  "playerctl play-pause", "Play / pause",   locked)
+media("XF86AudioPause", "playerctl play-pause", "Play / pause",   locked)
+
+
+-------------
+---- LID ----
+-------------
+
+-- Docked with the lid shut: turn the panel off so its workspaces move to the
+-- external screen. logind (modules/system/laptop.nix) handles the undocked
+-- case by suspending or locking.
+hl.bind("switch:on:Lid Switch", function()
+    if #hl.get_monitors() > 1 then
+        hl.monitor({ output = laptopPanel.output, disabled = true })
+    end
+end, { locked = true })
+hl.bind("switch:off:Lid Switch", function()
+    hl.monitor(laptopPanel)
+end, { locked = true })
+-- Undocked while shut: bring the panel back so there is always a screen.
+hl.on("monitor.removed", function(m)
+    if m and m.name ~= laptopPanel.output then hl.monitor(laptopPanel) end
+end)
 
 
 --------------------------------
 ---- WINDOWS AND WORKSPACES ----
 --------------------------------
 
--- See https://wiki.hypr.land/Configuring/Basics/Window-Rules/
--- and https://wiki.hypr.land/Configuring/Basics/Workspace-Rules/
-
--- Example window rules that are useful
-
-local suppressMaximizeRule = hl.window_rule({
-    -- Ignore maximize requests from all apps. You'll probably like this.
+hl.window_rule({
     name  = "suppress-maximize-events",
     match = { class = ".*" },
-
     suppress_event = "maximize",
 })
--- suppressMaximizeRule:set_enabled(false)
 
 hl.window_rule({
     -- Fix some dragging issues with XWayland
     name  = "fix-xwayland-drags",
-    match = {
-        class      = "^$",
-        title      = "^$",
-        xwayland   = true,
-        float      = true,
-        fullscreen = false,
-        pin        = false,
-    },
-
+    match = { class = "^$", title = "^$", xwayland = true, float = true, fullscreen = false, pin = false },
     no_focus = true,
 })
 
--- Layer rules also return a handle.
--- local overlayLayerRule = hl.layer_rule({
---     name  = "no-anim-overlay",
---     match = { namespace = "^my-overlay$" },
---     no_anim = true,
--- })
--- overlayLayerRule:set_enabled(false)
-
--- Hyprland-run windowrule
+-- Small utility windows and dialogs float, centered, instead of taking a column.
 hl.window_rule({
-    name  = "move-hyprland-run",
-    match = { class = "hyprland-run" },
-
-    move  = "20 monitor_h-120",
-    float = true,
+    name  = "float-utilities",
+    match = { class = "^(org\\.pulseaudio\\.pavucontrol|nm-connection-editor|\\.?blueman-manager.*|org\\.kde\\.polkit.*|hyprpolkitagent|xdg-desktop-portal-gtk|swappy)$" },
+    float  = true,
+    center = true,
 })
 
--- Dropdown-style scratchpad terminal (toggled with mainMod + GRAVE)
+-- Picture-in-picture: small, bottom right, on every workspace.
+hl.window_rule({
+    name  = "picture-in-picture",
+    match = { title = "^(Picture-in-Picture)$" },
+    float = true,
+    pin   = true,
+    size  = { "monitor_w * 0.28", "monitor_w * 0.1575" },
+    move  = { "monitor_w * 0.71", "monitor_h - monitor_w * 0.1575 - 16" },
+})
+
+-- Drop-down terminal. size/move take {expr, expr}; "NN%" strings no-op here.
 hl.window_rule({
     name  = "scratchpad-terminal",
-    match = { class = "scratchterm" },
-
-    float    = true,
-    -- size/move take {expr, expr} vectors (monitor_w/monitor_h are the
-    -- available variables), not "NN%"-style strings -- that silently
-    -- no-ops under the Lua config.
-    size     = { "monitor_w * 0.70", "monitor_h * 0.60" },
-    move     = { "monitor_w * 0.15", "monitor_h * 0.05" },
-    pin      = true,
-    rounding = true,
+    match = { class = "^(scratchterm)$" },
+    float = true,
+    size  = { "monitor_w * 0.80", "monitor_h * 0.60" },
+    move  = { "monitor_w * 0.10", "monitor_h * 0.06" },
 })
 
+-- Frosted bar, launcher and notification panel. ignore_alpha keeps the blur
+-- out of their fully transparent margins.
+hl.layer_rule({ name = "blur-bar",    match = { namespace = "^waybar$" },   blur = true, ignore_alpha = 0.2 })
+hl.layer_rule({ name = "blur-rofi",   match = { namespace = "^rofi$" },     blur = true, ignore_alpha = 0.2, dim_around = true })
+hl.layer_rule({ name = "blur-swaync", match = { namespace = "^swaync-.*" }, blur = true, ignore_alpha = 0.2 })

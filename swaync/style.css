@@ -1,0 +1,29 @@
+/* Catppuccin Mocha. Loaded on top of swaync's own stylesheet. */
+:root {
+  --cc-bg: rgba(30, 30, 46, 0.88);
+  --noti-bg: 49, 50, 68;
+  --noti-bg-alpha: 0.92;
+  --noti-bg-darker: rgb(24, 24, 37);
+  --noti-bg-hover: rgb(69, 71, 90);
+  --noti-bg-focus: rgba(69, 71, 90, 0.8);
+  --noti-border-color: rgba(203, 166, 247, 0.35);
+  --noti-close-bg: rgb(69, 71, 90);
+  --noti-close-bg-hover: rgb(243, 139, 168);
+  --text-color: rgb(205, 214, 244);
+  --text-color-disabled: rgb(166, 173, 200);
+  --bg-selected: rgb(203, 166, 247);
+  --border-radius: 12px;
+}
+
+* { font-family: Inter, "JetBrainsMono Nerd Font"; }
+
+.control-center { border: 2px solid rgba(203, 166, 247, 0.6); }
+
+.notification.critical { border: 1px solid rgb(243, 139, 168); }
+
+/* Sliders and progress bars */
+scale trough highlight, progressbar trough progress { background: rgb(203, 166, 247); }
+
+/* Room to breathe, and no grey slab behind the focused notification */
+.notification-content { padding: 8px 10px; }
+.notification-row:focus, .notification-row:hover, .notification-row:selected { background: transparent; }

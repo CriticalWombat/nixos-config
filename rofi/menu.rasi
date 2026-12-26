@@ -1,0 +1,5 @@
+/* Short menus, such as the power menu. */
+@import "colors.rasi"
+
+window   { width: 300px; location: center; }
+listview { lines: 5; }

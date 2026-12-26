@@ -1,0 +1,8 @@
+Gestures: 3 fingers left / right|Scroll along the windows
+Gestures: 3 fingers up / down|Switch workspace
+Gestures: 3-finger pinch out / in|Fullscreen on / off
+Gestures: 4 fingers up|Overview
+Gestures: 4 fingers down|Drop-down terminal
+Gestures: 4 fingers left / right|Move column left / right
+Gestures: SUPER + 2-finger pinch|Magnify the screen
+Gestures: 2 / 3-finger press|Right / middle click

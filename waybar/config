@@ -1,60 +1,115 @@
 {
     "layer": "top",
     "position": "top",
-    "height": 40,
-    "margin-top": 6,
-    "margin-left": 10,
-    "margin-right": 10,
-    "spacing": 4,
+    "height": 32,
+    "spacing": 0,
+    "reload_style_on_change": true,
 
-    "modules-left": ["custom/launcher", "hyprland/workspaces", "hyprland/window"],
+    "modules-left": ["hyprland/workspaces", "hyprland/submap", "hyprland/window"],
     "modules-center": ["clock"],
-    "modules-right": ["tray", "pulseaudio", "network", "cpu", "memory", "battery", "custom/power"],
+    "modules-right": ["mpris", "tray", "group/system", "bluetooth", "network", "backlight", "pulseaudio", "power-profiles-daemon", "battery", "custom/notifications", "custom/power"],
 
-    "custom/launcher": {
-        "format": "❄",
-        "tooltip": false,
-        "on-click": "rofi -show drun -show-icons -theme /home/luke/nixos-config/rofi/config.rasi"
-    },
     "hyprland/workspaces": {
         "format": "{icon}",
+        "format-icons": { "magic": "\uf005", "scratchterm": "\uf120", "special": "\uf005" },
+        "show-special": true,
         "on-click": "activate",
         "persistent-workspaces": { "*": 5 }
     },
+    "hyprland/submap": { "format": "{}" },
     "hyprland/window": {
-        "max-length": 50,
+        "format": "{title}",
+        "icon": true,
+        "icon-size": 16,
+        "max-length": 48,
         "separate-outputs": true
     },
+
     "clock": {
-        "format": "{:%a %d %b  %H:%M}",
-        "tooltip-format": "<tt><small>{calendar}</small></tt>"
+        "format": "{:%a %d %b   %H:%M}",
+        "tooltip-format": "<tt>{calendar}</tt>",
+        "calendar": { "format": { "today": "<span color=\"#cba6f7\"><b>{}</b></span>" } },
+        "actions": { "on-scroll-up": "shift_up", "on-scroll-down": "shift_down", "on-click-right": "shift_reset" }
     },
-    "cpu": { "format": "  {usage}%" },
-    "memory": { "format": "  {percentage}%" },
-    "battery": {
-        "format": "{icon}  {capacity}%",
-        "format-charging": "  {capacity}%",
-        "format-icons": ["", "", "", "", ""],
-        "states": { "warning": 25, "critical": 10 }
+
+    "mpris": {
+        "format": "{status_icon} {dynamic}",
+        "dynamic-order": ["title", "artist"],
+        "dynamic-len": 28,
+        "status-icons": { "playing": "\uf04b", "paused": "\uf04c", "stopped": "\uf04d" },
+        "on-click": "playerctl play-pause"
+    },
+    "tray": { "icon-size": 16, "spacing": 8 },
+
+    "group/system": {
+        "orientation": "inherit",
+        "drawer": { "transition-duration": 200, "transition-left-to-right": false },
+        "modules": ["cpu", "memory", "temperature"]
+    },
+    "cpu": { "interval": 5, "format": "\uf4bc  {usage}%", "states": { "warning": 70, "critical": 90 } },
+    "memory": { "interval": 10, "format": "\uefc5  {percentage}%", "tooltip-format": "{used:0.1f} of {total:0.1f} GiB used" },
+    "temperature": { "interval": 10, "critical-threshold": 90, "format": "\uf2c9  {temperatureC}\u00b0" },
+
+    "bluetooth": {
+        "format": "\uf293",
+        "format-disabled": "",
+        "format-off": "",
+        "format-no-controller": "",
+        "format-connected": "\uf293  {num_connections}",
+        "tooltip-format-connected": "{device_enumerate}",
+        "tooltip-format-enumerate-connected": "{device_alias}",
+        "on-click": "blueman-manager"
     },
     "network": {
-        "format-wifi": "  {essid}",
-        "format-ethernet": "  Wired",
-        "format-disconnected": "⚠ Disconnected",
-        "tooltip-format": "{ifname}: {ipaddr}/{cidr}",
+        "format-wifi": "{icon}",
+        "format-icons": ["\udb82\udd2f", "\udb82\udd1f", "\udb82\udd22", "\udb82\udd25", "\udb82\udd28"],
+        "format-ethernet": "\udb80\ude00",
+        "format-disconnected": "\udb82\udd2e",
+        "tooltip-format-wifi": "{essid} ({signalStrength}%)\n{ipaddr}/{cidr}",
+        "tooltip-format-ethernet": "{ifname}\n{ipaddr}/{cidr}",
+        "tooltip-format-disconnected": "Disconnected",
         "on-click": "nm-connection-editor"
+    },
+    "backlight": {
+        "format": "{icon}  {percent}%",
+        "format-icons": ["\udb80\udcde", "\udb80\udcdf", "\udb80\udce0"],
+        "on-scroll-up": "brightnessctl -q -e4 -n2 set 2%+",
+        "on-scroll-down": "brightnessctl -q -e4 -n2 set 2%-",
+        "tooltip-format": "Scroll to change brightness"
     },
     "pulseaudio": {
         "format": "{icon}  {volume}%",
-        "format-muted": "  Muted",
-        "format-icons": { "default": ["", "", ""] },
+        "format-muted": "\ueee8",
+        "format-icons": { "headphone": "\uf025", "default": ["\uf026", "\uf027", "\uf028"] },
+        "scroll-step": 2,
         "on-click": "pavucontrol",
         "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
     },
-    "tray": { "spacing": 10 },
-    "custom/power": {
-        "format": "⏻",
+    "power-profiles-daemon": {
+        "format": "{icon}",
+        "format-icons": { "default": "\uf24e", "performance": "\uf0e7", "balanced": "\uf24e", "power-saver": "\uf06c" },
+        "tooltip-format": "Power profile: {profile} (click to change)"
+    },
+    "battery": {
+        "format": "{icon}  {capacity}%",
+        "format-charging": "\uf0e7  {capacity}%",
+        "format-icons": ["\uf244", "\uf243", "\uf242", "\uf241", "\uf240"],
+        "tooltip-format": "{timeTo}\n{power:0.1f} W",
+        "states": { "warning": 25, "critical": 10 }
+    },
+    "custom/notifications": {
+        "exec": "swaync-client -swb",
+        "return-type": "json",
+        "format": "{icon}",
+        "format-icons": { "default": "\uf0f3", "none": "\uf0a2", "notification": "\uf0f3", "dnd-none": "\uf1f6", "dnd-notification": "\uf1f6" },
+        "on-click": "swaync-client -t -sw",
+        "on-click-right": "swaync-client -d -sw",
         "tooltip": false,
-        "on-click": "command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch exit"
+        "escape": true
+    },
+    "custom/power": {
+        "format": "\uf011",
+        "tooltip": false,
+        "on-click": "$HOME/nixos-config/hypr/scripts/power.sh"
     }
 }

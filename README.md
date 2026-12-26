@@ -2,7 +2,7 @@
 
 A flake-based NixOS + Hyprland desktop, themed in Catppuccin Mocha
 throughout (hand-authored, no theming framework). Hyprland config,
-waybar, kitty, rofi, hyprlock, and hypridle all live in this repo as
+waybar, kitty, rofi, swaync, hyprlock, and hypridle all live in this repo as
 plain dotfiles -- home-manager symlinks each app's whole `~/.config/<app>`
 directory straight at the matching directory here. Edit a file, reload
 the app (or just re-open it), and you're done -- no rebuild needed for
@@ -24,15 +24,39 @@ modules/home/*.nix             -- home-manager: installs packages/services and
                                    (via dotfiles.nix) symlinks the directories
                                    below into ~/.config
 hypr/      -- hyprland.lua (the whole Hyprland config), hypridle.conf,
-              hyprlock.conf, cheatsheet.txt (SUPER+H reference)
+              hyprlock.conf, gestures.txt, scripts/ (cheat sheet, volume and
+              brightness keys, power menu)
 waybar/    -- config, style.css
+swaync/    -- notifications and control center
 kitty/     -- kitty.conf
-rofi/      -- config.rasi (app launcher), cheatsheet.rasi (SUPER+H panel)
+rofi/      -- config.rasi (launcher), keys.rasi (SUPER+H), menu.rasi (power
+              menu), colors.rasi (shared palette)
+wallpaper/ -- wallpaper.svg, rendered to PNG at build time (needs a rebuild)
 ```
 
 Because whole directories are symlinked (not individual files), adding a
-new file to one of `hypr/`, `waybar/`, `kitty/`, or `rofi/` makes it show
+new file to one of `hypr/`, `waybar/`, `swaync/`, `kitty/`, or `rofi/` makes it show
 up at `~/.config/<app>/...` immediately -- nothing to register anywhere.
+
+## How it works day to day
+
+Windows sit side by side on a horizontal tape (Hyprland's scrolling layout)
+and workspaces are stacked vertically, so every gesture has one direction
+and one meaning:
+
+| Trackpad | Keyboard | Does |
+| --- | --- | --- |
+| 3 fingers left/right | `SUPER+Left/Right` | Scroll along the windows |
+| 3 fingers up/down | `SUPER+Ctrl+Up/Down`, `SUPER+1..0` | Switch workspace |
+| 4 fingers up | `SUPER+Tab` | Overview |
+| 4 fingers down | `` SUPER+` `` | Drop-down terminal |
+| 4 fingers left/right | `SUPER+,` / `SUPER+.` | Move column |
+| 3-finger pinch out/in | `SUPER+F` | Fullscreen on/off |
+| `SUPER` + 2-finger pinch | | Magnify the screen |
+
+`SUPER+=` / `SUPER+-` step a column through 1/3, 1/2, 2/3 and full width;
+`SUPER+[` / `SUPER+]` stack windows into a neighboring column. Add `Shift` to
+a movement key to carry the window along. `SUPER+H` lists everything.
 
 ## 1. Quick look in a VM (no hardware changes needed)
 
@@ -119,13 +143,10 @@ Everything currently assumes a user named `luke`:
 - `modules/system/dev.nix` -- update the `programs.git` block with your
   own name/email, and point `programs.ssh.extraConfig`'s `IdentityFile`
   at whatever SSH key you actually use for GitHub (or remove that block).
-- `hypr/hyprland.lua`, `rofi/config.rasi`, `rofi/cheatsheet.rasi`,
-  `waybar/config` -- a handful of commands reference
-  `/home/luke/nixos-config` and `/home/luke/.config/...` as absolute
-  paths rather than resolving `$HOME` (rofi's `-theme` flag, the
-  hyprspace plugin load, the cheat-sheet command). `grep -rn
-  /home/luke` across those four files to find every spot and swap in
-  your own home directory.
+- `hypr/`, `rofi/` and `waybar/` resolve `$HOME`, but do assume the repo is
+  at `~/nixos-config`. `hypr/hyprlock.conf` reads battery `BAT0`,
+  `swaync/config.json` names the `intel_backlight` device, and
+  `hypr/hyprland.lua` names the laptop panel `eDP-1`.
 
 Since the dotfile symlinks themselves are built from `home.homeDirectory`,
 as long as you clone to `~/nixos-config` under *your* home directory and
@@ -153,17 +174,16 @@ flakes"` on these commands the very first time -- after that,
   installed as a fallback while Hyprland matures -- see the note at the
   top of `modules/system/desktop.nix`).
 - `hyprctl configerrors` should print nothing.
-- Waybar and hypridle should both be running:
-  `systemctl --user status waybar hypridle`.
+- These should all be running:
+  `systemctl --user status waybar swaync hypridle wallpaper hyprpolkitagent`.
 - `hyprctl plugin list` should show Hyprspace loaded (it's loaded via
   `hyprctl plugin load` from the autostart block, not declaratively --
   see the comment in `hypr/hyprland.lua`'s PLUGINS section for why).
-- Press `SUPER+H` -- a right-docked panel listing every keybind should
-  slide in. That's also the fastest way to sanity-check the rest of this
-  list.
-- Try `SUPER+A` (launcher, left-docked), `SUPER+Tab` (workspace overview
-  -- drag a window onto another workspace's panel to move it there),
-  `` SUPER+` `` (scratchpad terminal, right-docked), `SUPER+L` (lock),
+- Press `SUPER+H` for a searchable list of every gesture and keybind. That's
+  also the fastest way to sanity-check the rest of this list.
+- Try `SUPER+Space` (launcher), `SUPER+Tab` (workspace overview -- drag a
+  window onto another workspace's panel to move it there), `` SUPER+` ``
+  (drop-down terminal), `SUPER+N` (notifications), `SUPER+L` (lock),
   `SHIFT+Print` (screenshot region).
 - Click the network and volume icons on the right side of the bar --
   they should open `nm-connection-editor` and `pavucontrol`
@@ -180,11 +200,12 @@ a few places by design, so change all of:
 - `modules/home/gtk-qt.nix` -- GTK/Qt theme + cursor (`catppuccin-gtk`,
   `catppuccin-cursors` package overrides)
 - `hypr/hyprland.lua` -- window border colors (`general.col`)
-- `hypr/hyprlock.conf`, `hypr/hypridle.conf` -- lock screen colors
+- `hypr/hyprlock.conf` -- lock screen colors
 - `kitty/kitty.conf` -- terminal colors
-- `rofi/config.rasi`, `rofi/cheatsheet.rasi` -- launcher/cheat-sheet
-  panel colors (kept in sync with each other on purpose)
+- `rofi/colors.rasi` -- launcher, cheat sheet and menu colors
 - `waybar/style.css` -- bar colors
+- `swaync/style.css` -- notification colors
+- `wallpaper/wallpaper.svg`
 
 ## Gotchas worth knowing before you touch rofi or the Hyprland config
 
@@ -198,8 +219,13 @@ a few places by design, so change all of:
 - **Hyprland's new Lua `window_rule` wants `size`/`move` as `{expr,
   expr}` tables** (e.g. `{"monitor_w * 0.70", "monitor_h * 0.60"}`), not
   `"NN%"`-style strings -- the latter is legacy classic-syntax and
-  silently no-ops under the Lua config. See `scratchpad-terminal` and
-  the cheat-sheet's window rule comments in `hypr/hyprland.lua`.
+  silently no-ops under the Lua config. See `scratchpad-terminal` in
+  `hypr/hyprland.lua`.
+- **`hyprctl dispatch` takes Lua too.** `hyprctl dispatch dpms off` is now a
+  syntax error; write `hyprctl dispatch 'hl.dsp.dpms({ action = "disable" })'`.
+  Anything run from hypridle or waybar fails silently otherwise.
+- **Check before saving `hyprland.lua`:** it reloads live, and
+  `Hyprland --verify-config -c hypr/hyprland.lua` catches unknown keys.
 - **`hl.plugin.load(...)` as a bare top-level Lua call doesn't reliably
   load a plugin on this build** (confirmed: silently no-ops on
   `hyprctl reload`). `hyprctl plugin load <path>` from the autostart

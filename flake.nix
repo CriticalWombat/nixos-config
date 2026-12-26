@@ -28,6 +28,10 @@
               # defaults, etc) get moved aside as *.hm-backup instead of
               # blocking activation.
               backupFileExtension = "hm-backup";
+              # Plasma rewrites ~/.gtkrc-2.0 and gtk.css as plain files. Once a
+              # *.hm-backup already existed, activation refused to run at all
+              # and silently left home on the previous generation.
+              overwriteBackup = true;
               extraSpecialArgs = { inherit inputs; };
               users.luke = import ./modules/home;
             };

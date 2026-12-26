@@ -18,6 +18,7 @@ in
     ${linkDir "hypr"}
     ${linkDir "kitty"}
     ${linkDir "rofi"}
+    ${linkDir "swaync"}
     ${linkDir "waybar"}
   '';
 }
