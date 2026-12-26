@@ -7,5 +7,6 @@
         kitty
         wev
         claude-code
+	unzip
     ];
 }
