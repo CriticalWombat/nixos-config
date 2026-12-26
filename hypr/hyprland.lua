@@ -46,6 +46,8 @@ hl.monitor(laptopPanel)
 -- Matches home.pointerCursor.size in modules/home/gtk-qt.nix.
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
+-- Qt apps follow the GTK theme. Only here, never session-wide: it crashes Plasma.
+hl.env("QT_QPA_PLATFORMTHEME", "gtk3")
 
 
 -------------------
